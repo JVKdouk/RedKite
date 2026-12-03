@@ -22,7 +22,7 @@ import {
   type Run,
   type Start,
 } from "./pipeline.js";
-import { pluginSteps } from "./plugin.js";
+import { pluginSteps, withPluginBuilds } from "./plugin.js";
 import { readEnv, readRef, type SecretStores } from "./secrets/refs.js";
 import { ensureService } from "./services/ensure.js";
 import { plannedServices } from "./services/planned.js";
@@ -59,7 +59,7 @@ export async function verify(options: DeployOptions): Promise<Finished> {
 
 async function start(run: Run, options: DeployOptions): Promise<Finished> {
   const log = options.log ?? silent;
-  const config = withEnvironment(options.config, options.environment);
+  const config = withPluginBuilds(withEnvironment(options.config, options.environment));
 
   const setting: Omit<Context, "task"> = {
     config,

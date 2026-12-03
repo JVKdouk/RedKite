@@ -1015,8 +1015,27 @@ twice is refused, and so is a second plugin claiming a provider another already
 resolves.
 
 The ones redkite ships are `bitwarden()`, [`rdsSnapshot()` and
-`digitalOceanSnapshot()`](#snapshotting-a-database-before-a-swap). None of them
-is on unless you say so.
+`digitalOceanSnapshot()`](#snapshotting-a-database-before-a-swap), and
+[`sentry()`](#source-maps-for-sentry). None of them is on unless you say so.
+
+### Source maps for Sentry
+
+```ts
+plugins: [sentry({ org: "acme", apps: { backend: { output: "dist", project: "acme-api" } } })],
+```
+
+Each app it names gets two more build steps after its own: the Sentry CLI is
+installed into the builder, and debug ids are written into every bundle and map
+under `output`. The runtime image copies the output after that, so what ships
+carries the ids. Then, after the build, the maps are uploaded from the builder
+image under the app's release, which is the commit `SENTRY_RELEASE` already
+names.
+
+The upload runs with the app's own secrets, so `SENTRY_AUTH_TOKEN` goes there.
+`org` and `project` can be left out for `SENTRY_ORG` and `SENTRY_PROJECT` from
+the same place. Every deploy uploads, a cached build included, and a verify run
+never does. A failed upload is a warning, since Sentry being down is no reason
+to hold a release; `required: true` stops the deploy before the swap instead.
 
 ### Writing plugins
 
@@ -1047,6 +1066,15 @@ export function announce(options: { url: string }): Plugin {
 The input and output types come from the point: a step at `swap:after` is
 handed what the swap answered with, and must answer with the same, which is
 what makes `input.released` typed without annotating anything.
+
+A plugin can also add to an app's build, for what has to be in the image
+rather than done to it afterwards. `builds` maps an app name to shell commands,
+run in the builder after the app's own steps; naming an app the deployment does
+not have stops the run before it starts:
+
+```ts
+definePlugin({ name: "stamp", builds: { backend: ["date > dist/built-at"] } });
+```
 
 A plugin resolving secrets registers a store per provider tag instead. It is
 opened once, and only when a ref actually names that provider:
