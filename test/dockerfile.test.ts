@@ -377,6 +377,50 @@ describe("a secret an app wants as a file", () => {
   });
 });
 
+describe("an app run as its own user", () => {
+  const renderAs = (user?: string) => {
+    const app = config.apps.find((item) => item.name === "backend")!;
+
+    return renderDockerfile({ ...app.build, user }, {
+      caches: {},
+      port: 3001,
+      release: "abc1234",
+      environment: "staging",
+      envSecret: "backend-env",
+      fileSecrets: { "/etc/creds/one.json": "secret-0" },
+    });
+  };
+
+  const runtimeOf = (file: string) => file.slice(file.lastIndexOf("\nFROM "));
+
+  it("hands it everything copied in, and switches to it before the app starts", () => {
+    const runtime = runtimeOf(renderAs("node"));
+    const copies = runtime.split("\n").filter((line) => line.startsWith("COPY"));
+
+    assert.ok(copies.length > 0);
+    assert.ok(copies.every((line) => line.includes("--chown=node ")), copies.join("\n"));
+    assert.match(runtime, /cp \/run\/secrets\/secret-0 \/etc\/creds\/one\.json && chown node \/etc\/creds\/one\.json/);
+    assert.ok(at(runtime, "USER node") > at(runtime, "secret-0"));
+    assert.ok(at(runtime, "USER node") < at(runtime, "CMD "));
+  });
+
+  it("builds as root still, since installs and steps write the image", () => {
+    const file = renderAs("node");
+    const builder = file.slice(0, file.lastIndexOf("\nFROM "));
+
+    assert.doesNotMatch(builder, /USER|--chown/);
+  });
+
+  it("runs as root, as before, when it names no user", () => {
+    assert.doesNotMatch(renderAs(), /USER|--chown|chown /);
+  });
+
+  it("passes the user through both presets", () => {
+    assert.equal(nodeApp({ steps: [], output: "/app/dist", entrypoint: ["node"], user: "node" }).user, "node");
+    assert.equal(nextApp({ user: "node" }).user, "node");
+  });
+});
+
 // Narrowing the release alone would upload a node_modules it says nothing about
 describe("the rendered dockerignore", () => {
   it("holds back only git when the tree says what it ignores", () => {

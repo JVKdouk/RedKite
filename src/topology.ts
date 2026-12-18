@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import type { AppSpec, Deployment, Environment, ServiceSpec } from "./types.js";
 
 import { environmentOf } from "./config.js";
@@ -42,6 +43,7 @@ export type Topology = {
   cidr: string;
   // Absent for a verify-only environment, which publishes nothing
   publicPort?: number;
+  publicAddress?: string;
   // Derived, never listed, and keeps the address it was given
   router: ServiceTopology;
   apps: AppTopology[];
@@ -89,6 +91,7 @@ export function topologyFor(config: Deployment, environment: string): Topology {
     subnet: env.subnet,
     cidr: `${env.subnet}.0/16`,
     publicPort: env.publicPort,
+    publicAddress: env.publicAddress,
     router: {
       name: "nginx",
       container: `${prefix}-nginx`,
@@ -170,6 +173,13 @@ function serviceTopology(
 // Per environment, and the way in only when there is no proxy, never both
 function assertPorts(config: Deployment, environment: string, env: Environment) {
   const named = Object.entries(env.ports ?? {});
+
+  if (env.publicAddress !== undefined && isIP(env.publicAddress) === 0) {
+    throw new Error(
+      `${environment} publishes on ${env.publicAddress}, which is not an IP address. ` +
+        'Name one of the host\'s own, as "127.0.0.1"',
+    );
+  }
 
   if (config.proxy !== false && named.length > 0) {
     throw new Error(

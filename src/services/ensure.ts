@@ -109,7 +109,7 @@ async function createService(
       builder.extraHost(host, ip);
     }
 
-    builder.port(context.publish, LISTEN_PORT);
+    builder.port(context.publish, LISTEN_PORT, topology.publicAddress);
   }
 
   await builder.create();

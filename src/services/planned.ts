@@ -57,7 +57,11 @@ export function fingerprintOf(planned: PlannedService, topology: Topology) {
     secrets: spec.secrets,
     files,
     // The proxy alone, and what publishing it costs
-    publish: publish && { host: publish, container: LISTEN_PORT },
+    publish: publish && {
+      host: publish,
+      address: topology.publicAddress,
+      container: LISTEN_PORT,
+    },
     extraHosts: publish ? topology.extraHosts : undefined,
   };
 

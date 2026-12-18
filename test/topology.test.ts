@@ -138,6 +138,19 @@ describe("topology", () => {
   });
 
   // Joined onto /app, so anything but a relative dir reads somewhere else
+  it("rejects a publicAddress that is not an IP address", () => {
+    const named = (publicAddress: string) => ({
+      ...config,
+      environments: {
+        ...config.environments,
+        staging: { ...config.environments.staging, publicAddress },
+      },
+    });
+
+    assert.throws(() => topologyFor(named("localhost"), "staging"), /not an IP address/);
+    assert.equal(topologyFor(named("127.0.0.1"), "staging").publicAddress, "127.0.0.1");
+  });
+
   it("rejects a dir that is not a path inside the repository", () => {
     const withDir = (dir: string) => ({
       ...authored,

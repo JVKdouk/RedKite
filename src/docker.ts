@@ -37,6 +37,12 @@ type HostState = {
   networks: Set<string>;
 };
 
+// A port on the host, on every address unless one is named. Docker wants an IPv6 one bracketed
+export function hostPort(port: number, address?: string) {
+  if (!address) return `${port}`;
+  return address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`;
+}
+
 export class Docker {
   readonly network: DockerNetwork;
   readonly image: DockerImage;
@@ -385,8 +391,8 @@ export class DockerBuilder {
     return this._labels.get(name);
   }
 
-  port(from: number, to: number) {
-    this._ports.push(`${from}:${to}`);
+  port(from: number, to: number, address?: string) {
+    this._ports.push(`${hostPort(from, address)}:${to}`);
     return this;
   }
 

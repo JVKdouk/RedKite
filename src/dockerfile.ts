@@ -103,8 +103,11 @@ function runtimeStage(spec: BuildSpec, context: DockerfileContext) {
     lines.push(`RUN ${step}`);
   }
 
+  // Owned by the app's user, so it can write where it runs, as Next's cache does
+  const owner = spec.user;
+
   // Without this the image starts, answers, and 404s everything
-  lines.push(copy(output, "/app", BUILDER_STAGE));
+  lines.push(copy(output, "/app", BUILDER_STAGE, owner));
 
   // Rooted separately: dir is where the app was built, nested where the output put it
   for (const entry of spec.carry) {
@@ -112,15 +115,24 @@ function runtimeStage(spec: BuildSpec, context: DockerfileContext) {
     const from = rootedAt(path, context.dir);
     const to = rootedAt(destinationFor(path, spec.output), nested);
 
-    lines.push(optional ? copyOrSkip(from, to, BUILDER_STAGE) : copy(from, to, BUILDER_STAGE));
+    lines.push(
+      optional
+        ? copyOrSkip(from, to, BUILDER_STAGE, owner)
+        : copy(from, to, BUILDER_STAGE, owner),
+    );
   }
 
   for (const [path, secret] of Object.entries(context.fileSecrets)) {
+    // A mounted secret is root's alone, and so is the copy unless handed over
+    const handOver = owner ? ` && chown ${owner} ${path}` : "";
+
     lines.push(
       `RUN --mount=type=secret,id=${secret} mkdir -p ${dirname(path)} && ` +
-        `cp /run/secrets/${secret} ${path}`,
+        `cp /run/secrets/${secret} ${path}${handOver}`,
     );
   }
+
+  if (owner) lines.push(`USER ${owner}`);
 
   lines.push(
     `EXPOSE ${context.port}`,
@@ -136,19 +148,20 @@ function carried(entry: CarryPath) {
 }
 
 // A COPY with a missing source fails, which is what a required output should do
-function copy(from: string, to: string, stage?: string) {
-  return `COPY ${stage ? `--from=${stage} ` : ""}${from} ${to}`;
+function copy(from: string, to: string, stage?: string, owner?: string) {
+  const flags = `${stage ? `--from=${stage} ` : ""}${owner ? `--chown=${owner} ` : ""}`;
+  return `COPY ${flags}${from} ${to}`;
 }
 
 // Bracketing the last character makes it a pattern, and a pattern matching nothing is skipped
-function copyOrSkip(from: string, to: string, stage?: string) {
+function copyOrSkip(from: string, to: string, stage?: string, owner?: string) {
   const path = from.replace(/\/+$/, "");
   const last = path.slice(-1);
 
   // An empty pattern would be skipped in silence, the one outcome to prevent
-  if (!last) return copy(from, to, stage);
+  if (!last) return copy(from, to, stage, owner);
 
-  return copy(`${path.slice(0, -1)}[${last}]`, to, stage);
+  return copy(`${path.slice(0, -1)}[${last}]`, to, stage, owner);
 }
 
 // Repeated per step, because a Dockerfile scopes a cache to the RUN asking for it

@@ -407,6 +407,53 @@ describe("deploy", () => {
     }
   });
 
+  // Docker publishes on every address unless told one, past any firewall ufw keeps
+  it("binds the proxy to the address the environment names, bracketing IPv6", async () => {
+    const created = async (publicAddress: string) => {
+      const bound = {
+        ...config,
+        environments: {
+          ...config.environments,
+          staging: { ...config.environments.staging, publicAddress },
+        },
+      };
+
+      const host = fakeHost();
+      for (const [container, body] of Object.entries(HEALTHY)) host.respond(container, body);
+
+      await deploy({
+        config: bound,
+        environment: "staging",
+        host: host.host,
+        secrets,
+        health: { sleep: async () => {} },
+      });
+
+      return host.commands.find((c) => c.startsWith(`container create --name ${topology.router.container} `));
+    };
+
+    assert.match((await created("127.0.0.1"))!, new RegExp(`-p 127\\.0\\.0\\.1:${topology.publicPort}:3000`));
+    assert.match((await created("::1"))!, new RegExp(`-p \\[::1\\]:${topology.publicPort}:3000`));
+  });
+
+  it("recreates the proxy when the address it is published on changes", () => {
+    const bound = {
+      ...config,
+      environments: {
+        ...config.environments,
+        staging: { ...config.environments.staging, publicAddress: "127.0.0.1" },
+      },
+    };
+
+    const before = fingerprints()[topology.router.container]!;
+    const after = fingerprintOf(
+      plannedServices(bound, topologyFor(bound, "staging"))[0]!,
+      topologyFor(bound, "staging"),
+    );
+
+    assert.notEqual(before, after);
+  });
+
   it("gives a service the volume its image would otherwise leave anonymous", async () => {
     const redis = topology.services.find((service) => service.name === "redis")!;
     const { host } = await run();
@@ -750,6 +797,25 @@ describe("a deployment with no proxy", () => {
 
     assert.equal(result.ok, true);
     assert.ok(created?.includes("-p 3001:3001"), created);
+  });
+
+  it("binds an app's published port to the address the environment names", async () => {
+    const host = fakeHost({ existing: [back.container, front.container] });
+    for (const [container, body] of Object.entries(HEALTHY)) host.respond(container, body);
+
+    await deploy({
+      config: {
+        ...proxyless,
+        environments: { staging: { ...proxyless.environments.staging, publicAddress: "127.0.0.1" } },
+      },
+      environment: "staging",
+      host: host.host,
+      secrets,
+      health: { sleep: async () => {} },
+    });
+
+    const created = host.commands.find((command) => command.startsWith(`container create --name ${back.container} `));
+    assert.ok(created?.includes("-p 127.0.0.1:3001:3001"), created);
   });
 
   it("publishes nothing for an app the environment gives no port", async () => {

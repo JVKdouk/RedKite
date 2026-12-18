@@ -183,6 +183,7 @@ Selected on the command line and threaded into every derived name.
 | `branch` | The git ref each app is built from |
 | `subnet` | First three octets. Redkite allocates the fourth |
 | `publicPort` | The only port anybody outside ever types |
+| `publicAddress` | The host address `publicPort` and `ports` bind to. Every address when absent |
 | `host.bastion` | `user@address` of the deploy host. Absent means this machine |
 | `extraHosts` | Hostname to address, added to every container beside the derived ones |
 | `buildOn` | `"host"` by default. `"local"` compiles here and ships the image |
@@ -469,6 +470,11 @@ nodeApp({
   entrypoint: ["node", "/app/index.js"],
 });
 ```
+
+`user: "node"` runs the app as that user instead of root. What the runtime
+stage copies in is handed to it, so the app can still write where it runs, as
+Next's cache does. The builder stage stays root, since installs and steps write
+the image. The official node images ship a `node` user.
 
 The dependency install is not one of the `steps`. The preset copies
 `package.json` and `yarn.lock` ahead of the source and installs against those

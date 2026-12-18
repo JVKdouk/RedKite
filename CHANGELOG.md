@@ -13,6 +13,15 @@ touched. From 0.1.15 on they are written as the work lands.
 
 ### Added
 
+- **`publicAddress` on the environment** binds `publicPort`, and each of
+  `ports`, to one host address. Docker publishes on every address otherwise,
+  past a host firewall such as ufw. `"127.0.0.1"` leaves only a proxy on the
+  host itself to reach the deployment. Changing it recreates the proxy.
+- **`user` on `nodeApp` and `nextApp`** runs the app as that user rather than
+  root. The runtime stage copies its files in owned by that user, and hands it
+  any secret file. The builder stage stays root.
+- **The plan shows the address a port is published on**, as in
+  `published 127.0.0.1:3006`, once `publicAddress` names one.
 - **A deployment can run without a proxy.** `proxy: false` plans no nginx, and
   stops and removes one an earlier deploy left holding the public port.
 - **`ports` on the environment** publishes an app's port on the deploy host,

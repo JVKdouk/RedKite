@@ -1,6 +1,6 @@
 import { environmentOf, withEnvironment } from "../config.js";
 import { deploy, verify } from "../deploy.js";
-import { Docker } from "../docker.js";
+import { Docker, hostPort } from "../docker.js";
 import type { Host } from "../host.js";
 import { localHost } from "../localHost.js";
 import { silent, type Log } from "../log.js";
@@ -223,7 +223,7 @@ async function plan(environment: string, configPath?: string, read: string[] = [
     say(`  current  ${app.container}  ${app.currentAddress}:${app.port}`);
     say(`  retired  ${app.retired}  ${app.retiredAddress}`);
     if (app.route) say(`  route    ${app.route}`);
-    if (app.published) say(`  port     ${app.published} -> ${app.port}`);
+    if (app.published) say(`  port     ${hostPort(app.published, topology.publicAddress)} -> ${app.port}`);
 
     for (const volume of app.volumes) {
       say(`  volume   ${volume.volume} -> ${volume.mountPath}`);
@@ -261,14 +261,15 @@ async function plan(environment: string, configPath?: string, read: string[] = [
 function publishedBy(config: Deployment, topology: Topology) {
   if (config.proxy !== false) {
     return topology.publicPort
-      ? `published ${topology.publicPort} -> ${topology.router.container} ${topology.router.address}\n`
+      ? `published ${hostPort(topology.publicPort, topology.publicAddress)} -> ${topology.router.container} ${topology.router.address}\n`
       : "published nothing, this environment has no publicPort\n";
   }
 
-  const apps = topology.apps.filter((app) => app.published !== undefined);
-  if (apps.length === 0) return "published nothing, there is no proxy and no app has a port\n";
+  const each = topology.apps.flatMap(({ published, container, port }) =>
+    published === undefined ? [] : [`${hostPort(published, topology.publicAddress)} -> ${container}:${port}`],
+  );
 
-  const each = apps.map((app) => `${app.published} -> ${app.container}:${app.port}`);
+  if (each.length === 0) return "published nothing, there is no proxy and no app has a port\n";
   return `published ${each.join(", ")}, no proxy\n`;
 }
 

@@ -11,6 +11,8 @@ type NodeAppOptions = {
   carry?: CarryPath[];
   submodules?: boolean;
   caches?: string[];
+  // The official node images have a node user, which the app can run as
+  user?: string;
 };
 
 export function nodeApp(options: NodeAppOptions): BuildSpec {
@@ -37,5 +39,6 @@ export function nodeApp(options: NodeAppOptions): BuildSpec {
     aptPackages: ["git", "openssh-client"],
     runtimePackages: ["curl"],
     runtimeSteps: [],
+    user: options.user,
   };
 }

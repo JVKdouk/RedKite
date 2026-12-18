@@ -9,6 +9,9 @@ export type Environment = {
   subnet: string;
   // Absent for a verify environment, which serves nothing and runs no proxy
   publicPort?: number;
+  // The host address publicPort and ports bind to. Every address when absent;
+  // "127.0.0.1" leaves only a proxy on the host itself to reach them
+  publicAddress?: string;
   host?: DeployHost;
   extraHosts?: Record<string, string>;
   secrets?: Record<string, SecretRefs>;
@@ -96,6 +99,8 @@ export type BuildSpec = {
   aptPackages: string[];
   runtimePackages: string[];
   runtimeSteps: string[];
+  // Runs the app as this user, who owns what is copied in. Root when absent
+  user?: string;
 };
 
 export type VerifySpec = {

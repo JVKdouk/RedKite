@@ -9,6 +9,7 @@ type NextAppOptions = {
   dependencies?: { files: string[]; step: string } | false;
   // Whether next.config sets output: "standalone". Defaults to true
   standalone?: boolean;
+  user?: string;
 };
 
 export function nextApp(options: NextAppOptions = {}): BuildSpec {
@@ -20,6 +21,7 @@ export function nextApp(options: NextAppOptions = {}): BuildSpec {
     runtime: options.runtime ?? "22-alpine",
     steps: options.steps ?? ["yarn build"],
     dependencies: options.dependencies,
+    user: options.user,
   };
 
   // Relative, because the runtime starts at the app's root, not the image top

@@ -484,7 +484,9 @@ async function create(
   for (const [name, value] of Object.entries(environment)) builder.env(name, value);
 
   // Only without a proxy: the retired container keeps its binding for a revert
-  if (app.published !== undefined) builder.port(app.published, app.port);
+  if (app.published !== undefined) {
+    builder.port(app.published, app.port, topology.publicAddress);
+  }
 
   await builder.create();
 }
