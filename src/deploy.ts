@@ -478,6 +478,8 @@ async function create(
     builder.extraHost(host, ip);
   }
 
+  for (const server of topology.dns) builder.dns(server);
+
   if (envFile) builder.envFile(envFile);
 
   for (const volume of app.volumes) builder.volume(volume.volume, volume.mountPath);

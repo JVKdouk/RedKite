@@ -188,6 +188,14 @@ describe("the ssh host", () => {
     assert.ok(calls.at(-1)?.args.includes("-A"));
   });
 
+  // The host clones with its own key, and never holds the deployer's
+  it("keeps the agent here when told not to forward it", async () => {
+    const { run, calls } = recorder();
+    await sshHost("ubuntu@example.com", { run, forwardAgent: false });
+
+    assert.ok(calls.every((call) => !call.args.includes("-A")));
+  });
+
   it("hangs its cache off the home directory the host reported", async () => {
     const { run } = recorder(["/home/deployer\n"]);
     const host = await sshHost("ubuntu@example.com", { run });

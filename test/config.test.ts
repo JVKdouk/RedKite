@@ -444,6 +444,16 @@ describe("when an agent is wanted", () => {
     assert.equal(needsAgent(open, "staging"), false);
   });
 
+  // The build fetches a dependency over ssh, so the agent must be there to mount
+  it("wants one for a build that fetches over ssh", () => {
+    const fetching = of({
+      environment: { branch: "main", subnet: "10.0.0", publicPort: 80 },
+      apps: [{ ...app, repo: undefined, path: ".", build: { ...app.build, ssh: true } }],
+    });
+
+    assert.equal(needsAgent(fetching, "staging"), true);
+  });
+
   // What a checked-out runner deploying to its own docker looks like
   it("wants none for a directory on this machine", () => {
     const local = of({

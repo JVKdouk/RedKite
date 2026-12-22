@@ -23,6 +23,8 @@ export type SshOptions = {
   cache?: string;
   // How the host's key is checked. Defaults to accept-new
   hostKeys?: HostKeys;
+  // Forwarded unless false, for the host to clone with
+  forwardAgent?: boolean;
   // Aborting kills the client; what it carried keeps running, which stop handles
   signal?: AbortSignal;
 };
@@ -35,7 +37,7 @@ const CHECKING: Record<HostKeys, string> = {
 };
 
 // One connection for the whole deploy; a handshake is most of what a command costs
-function multiplex(hostKeys: HostKeys = "accept-new") {
+function multiplex(hostKeys: HostKeys = "accept-new", forwardAgent = true) {
   return [
     "-o",
     "ControlMaster=auto",
@@ -47,7 +49,7 @@ function multiplex(hostKeys: HostKeys = "accept-new") {
     "-o",
     "BatchMode=yes",
     // The host clones on our behalf rather than us shipping a tree
-    "-A",
+    ...(forwardAgent ? ["-A"] : []),
   ];
 }
 
@@ -66,7 +68,7 @@ export async function sshHost(bastion: string, options: SshOptions = {}): Promis
     options.shell ??
     ((command: string) => spawnCollect("sh", ["-c", command], { signal }));
 
-  const flags = multiplex(options.hostKeys);
+  const flags = multiplex(options.hostKeys, options.forwardAgent);
 
   const argv = (command: string) => [
     ...flags,

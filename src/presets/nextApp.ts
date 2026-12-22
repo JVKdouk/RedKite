@@ -10,6 +10,10 @@ type NextAppOptions = {
   // Whether next.config sets output: "standalone". Defaults to true
   standalone?: boolean;
   user?: string;
+  // A dependency fetched over ssh needs the deployer's agent in the build
+  ssh?: boolean;
+  // Narrows the build's .env to these, as only the build tools read it
+  buildVariables?: string[];
 };
 
 export function nextApp(options: NextAppOptions = {}): BuildSpec {
@@ -22,6 +26,8 @@ export function nextApp(options: NextAppOptions = {}): BuildSpec {
     steps: options.steps ?? ["yarn build"],
     dependencies: options.dependencies,
     user: options.user,
+    ssh: options.ssh,
+    buildVariables: options.buildVariables,
   };
 
   // Relative, because the runtime starts at the app's root, not the image top

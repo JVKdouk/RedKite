@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 import type { Docker } from "./docker.js";
 import { BUILDER_STAGE, renderDockerfile, renderDockerignore } from "./dockerfile.js";
+import { pickEnv } from "./environment.js";
 import type { Ref, Source } from "./source.js";
 import type { Host } from "./host.js";
 import { prepareSource } from "./source.js";
@@ -115,7 +116,7 @@ export async function build(
         secrets.files.map((file) => [file.path, file.id]),
       ),
       dir: app.dir,
-      agent: context.agent,
+      agent: isAgentMounted(app, context),
     }),
   );
 
@@ -126,7 +127,7 @@ export async function build(
   );
 
   const invocation = {
-    ssh: context.agent,
+    ssh: isAgentMounted(app, context),
     context: source.tree,
     dockerfile,
     secrets: Object.fromEntries(
@@ -200,7 +201,10 @@ async function writeSecrets(
 ): Promise<{ env: Secret; files: FileSecret[] }> {
   const env = {
     id: `${app.name}-env-${fingerprint}`,
-    src: await context.host.write(`${app.name}.env`, context.env),
+    src: await context.host.write(
+      `${app.name}.env`,
+      pickEnv(context.env, app.build.buildVariables, app.name),
+    ),
   };
 
   const files = await Promise.all(
@@ -227,6 +231,11 @@ function watch(detail: (message: string) => void, output?: (line: string) => voi
   };
 }
 
+// Only for an app that asked: the agent holds a key to the host and the repositories
+function isAgentMounted(app: AppSpec, context: BuildContext) {
+  return Boolean(app.build.ssh && context.agent);
+}
+
 // The pipeline, the environment file and baked-in files all change the image too
 function fingerprintOf(app: AppSpec, context: BuildContext, release: string) {
   return createHash("sha256")
@@ -234,7 +243,7 @@ function fingerprintOf(app: AppSpec, context: BuildContext, release: string) {
     .update(release)
     .update(app.dir ?? "")
     // It changes the Dockerfile, so the image differs from one built without it
-    .update(String(context.agent ?? false))
+    .update(String(isAgentMounted(app, context)))
     .update(JSON.stringify(app.build))
     .update(context.env)
     .update(JSON.stringify(Object.entries(context.files).sort()))

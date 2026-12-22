@@ -13,6 +13,10 @@ type NodeAppOptions = {
   caches?: string[];
   // The official node images have a node user, which the app can run as
   user?: string;
+  // A dependency fetched over ssh needs the deployer's agent in the build
+  ssh?: boolean;
+  // Narrows the build's .env to these, as only the build tools read it
+  buildVariables?: string[];
 };
 
 export function nodeApp(options: NodeAppOptions): BuildSpec {
@@ -40,5 +44,7 @@ export function nodeApp(options: NodeAppOptions): BuildSpec {
     runtimePackages: ["curl"],
     runtimeSteps: [],
     user: options.user,
+    ssh: options.ssh,
+    buildVariables: options.buildVariables,
   };
 }

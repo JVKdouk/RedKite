@@ -325,24 +325,57 @@ describe("building from a directory", () => {
 
 // Without --ssh the mount has nothing behind it, and git dependencies fail
 describe("forwarding the agent into the build", () => {
-  it("asks docker for it when there is one", async () => {
-    const { host } = await run(backend, { agent: true });
+  const overSsh = { ...backend, build: { ...backend.build, ssh: true } };
+
+  it("asks docker for it when the app fetches over ssh and there is one", async () => {
+    const { host } = await run(overSsh, { agent: true });
     const command = buildCommand(host.commands);
 
     assert.match(command, /--ssh default/);
+    assert.match(host.files.get("backend.Dockerfile")!, /--mount=type=ssh/);
   });
 
   it("asks for none when there is not", async () => {
-    const { host } = await run(backend, { agent: false });
+    const { host } = await run(overSsh, { agent: false });
 
     assert.ok(!buildCommand(host.commands).includes("--ssh"));
   });
 
+  // Every package the build runs could use the key, so an agent alone is not asking
+  it("keeps a loaded agent out of an app that fetches nothing over ssh", async () => {
+    const { host } = await run(backend, { agent: true });
+
+    assert.ok(!buildCommand(host.commands).includes("--ssh"));
+    assert.doesNotMatch(host.files.get("backend.Dockerfile")!, /--mount=type=ssh/);
+  });
+
   // It changes the Dockerfile, so the image differs from one built without it
   it("is part of what the image is tagged by", async () => {
-    const without = await run(backend, { agent: false });
-    const with_ = await run(backend, { agent: true });
+    const without = await run(overSsh, { agent: false });
+    const with_ = await run(overSsh, { agent: true });
 
     assert.notEqual(without.result.fingerprint, with_.result.fingerprint);
+  });
+});
+
+// The build's tools are other people's code, and the app's secrets are not theirs
+describe("the variables a build sees", () => {
+  const SECRETS = 'API_URL=https://acme.example\nDB_PASSWORD=hunter2\nKEY="first\nsecond"\n';
+  const naming = (names: string[]) => ({ ...backend, build: { ...backend.build, buildVariables: names } });
+
+  it("holds only the ones the build names, written as the secrets wrote them", async () => {
+    const { host } = await run(naming(["KEY", "API_URL"]), { env: SECRETS });
+
+    assert.equal(host.files.get("backend.env"), 'KEY="first\nsecond"\nAPI_URL=https://acme.example\n');
+  });
+
+  it("holds every one when the build names none", async () => {
+    const { host } = await run(backend, { env: SECRETS });
+
+    assert.equal(host.files.get("backend.env"), SECRETS);
+  });
+
+  it("refuses a name the secrets do not hold", async () => {
+    await assert.rejects(run(naming(["API_URL", "MISSING"]), { env: SECRETS }), /backend builds with MISSING, which its secrets do not hold/);
   });
 });

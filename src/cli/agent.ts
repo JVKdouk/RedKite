@@ -8,7 +8,9 @@ import type { Deployment } from "../types.js";
 export function needsAgent(config: Deployment, environment: string) {
   if (environmentOf(config, environment)?.host?.bastion) return true;
 
-  return config.apps.some((app) => app.repo !== undefined && overSsh(app.repo));
+  return config.apps.some(
+    (app) => app.build.ssh || (app.repo !== undefined && overSsh(app.repo)),
+  );
 }
 
 // Anything not naming its own transport is the scp-like form, which wants a key

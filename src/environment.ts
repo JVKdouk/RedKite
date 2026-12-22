@@ -35,12 +35,37 @@ export function dockerEnv(contents: string) {
   return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
 
+type EnvEntry = { key: string; value: string; lines: string[] };
+
 // KEY=value, quotes stripped, blank lines and comments skipped
 export function parseEnv(contents: string) {
-  const values: Record<string, string> = {};
+  return Object.fromEntries(readEntries(contents).map((entry) => [entry.key, entry.value]));
+}
+
+// Only these variables, each written as the file wrote it, so quoting means what it
+// meant there. Every one when absent. A name the file lacks fails the build plainly
+export function pickEnv(contents: string, names: string[] | undefined, app: string) {
+  if (!names) return contents;
+
+  const entries = new Map(readEntries(contents).map((entry) => [entry.key, entry]));
+  const missing = names.filter((name) => !entries.has(name));
+
+  if (missing.length > 0) {
+    throw new Error(
+      `${app} builds with ${missing.join(", ")}, which its secrets do not hold`,
+    );
+  }
+
+  const kept = names.flatMap((name) => entries.get(name)?.lines ?? []);
+  return kept.length > 0 ? `${kept.join("\n")}\n` : "";
+}
+
+function readEntries(contents: string) {
+  const entries: EnvEntry[] = [];
   const lines = contents.split("\n");
 
   for (let at = 0; at < lines.length; at += 1) {
+    const first = at;
     const text = (lines[at] ?? "").trim();
     if (!text || text.startsWith("#")) continue;
 
@@ -50,14 +75,15 @@ export function parseEnv(contents: string) {
     const key = text.slice(0, split).replace(/^export\s+/, "").trim();
     const start = text.slice(split + 1).trim();
     const edge = start[0];
+    const add = (value: string) => entries.push({ key, value, lines: lines.slice(first, at + 1) });
 
     if (edge !== '"' && edge !== "'") {
-      values[key] = start;
+      add(start);
       continue;
     }
 
     if (start.length > 1 && start.endsWith(edge)) {
-      values[key] = start.slice(1, -1);
+      add(start.slice(1, -1));
       continue;
     }
 
@@ -76,8 +102,9 @@ export function parseEnv(contents: string) {
       held.push(next);
     }
 
-    values[key] = held.join("\n");
+    add(held.join("\n"));
   }
 
-  return values;
+  // A key written twice keeps its last value, as it did before
+  return [...new Map(entries.map((entry) => [entry.key, entry])).values()];
 }

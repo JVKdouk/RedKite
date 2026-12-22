@@ -41,4 +41,11 @@ describe("the network a step runs on", () => {
         .sort(),
     );
   });
+
+  it("asks the dns servers the environment names, on the deployment network alone", () => {
+    const asking = { ...topology, dns: ["8.8.8.8", "8.8.4.4"] };
+
+    assert.deepEqual(attachment("deployment", asking).slice(-2), ["--dns 8.8.8.8", "--dns 8.8.4.4"]);
+    assert.deepEqual(attachment("host", asking), ["--network host"]);
+  });
 });

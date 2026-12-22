@@ -13,6 +13,7 @@ export function attachment(network: StepNetwork, topology: Topology): string[] {
     // Docker allocates from the bottom, and derived addresses start at .20
     `--network ${topology.network}`,
     ...Object.entries(topology.extraHosts).map(([name, ip]) => `--add-host ${name}:${ip}`),
+    ...topology.dns.map((server) => `--dns ${server}`),
   ];
 }
 

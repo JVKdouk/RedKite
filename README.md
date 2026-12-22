@@ -186,6 +186,7 @@ Selected on the command line and threaded into every derived name.
 | `publicAddress` | The host address `publicPort` and `ports` bind to. Every address when absent |
 | `host.bastion` | `user@address` of the deploy host. Absent means this machine |
 | `extraHosts` | Hostname to address, added to every container beside the derived ones |
+| `dns` | Addresses of the DNS servers the apps, and steps on the deployment's network, ask for outside names. The host's own when absent |
 | `buildOn` | `"host"` by default. `"local"` compiles here and ships the image |
 | `secrets` | App name to the items this environment reads, after the app's own |
 | `files` | App name to container path to item, laid over the app's own files |
@@ -442,14 +443,17 @@ source is on this machine, so the builder is too.
 
 A `git+ssh` entry in a manifest is resolved during the install, inside the
 build, long after the checkout on the host is finished. That needs three things
-the checkout does not, and redkite arranges all of them when this process holds
-an agent: `openssh-client` in the builder, the agent forwarded in as a
-`--mount=type=ssh`, and `GIT_SSH_COMMAND` set to accept a host on first sight.
+the checkout does not, and redkite arranges all of them for a build with
+`ssh: true` when this process holds an agent: `openssh-client` in the builder,
+the agent forwarded in as a `--mount=type=ssh`, and `GIT_SSH_COMMAND` set to
+accept a host on first sight.
 
-A run with no agent asks for none of it, because a mount with nothing behind it
-fails the build outright. Whether it was forwarded is part of what the image is
-tagged by, so an image built without one is never mistaken for an image built
-with one.
+Without `ssh: true` the agent stays out of the build, loaded or not. Every
+package the install and the steps run could use it, and it holds a key to the
+host and your repositories. A run with no agent asks for none of it either,
+because a mount with nothing behind it fails the build outright. Whether it was
+mounted is part of what the image is tagged by, so an image built without one
+is never mistaken for an image built with one.
 
 Nothing else is needed: the same agent that lets the deploy host clone the
 repository is what the build reaches through.
@@ -475,6 +479,16 @@ nodeApp({
 stage copies in is handed to it, so the app can still write where it runs, as
 Next's cache does. The builder stage stays root, since installs and steps write
 the image. The official node images ship a `node` user.
+
+`buildVariables` names the only variables of the app's secrets the build's
+`.env` holds, each written as the secrets wrote it. The build's tools are other
+people's code, and most builds read a public URL or two, not the database
+password. A name the secrets lack stops the build. Without it the build sees
+every variable. The running app always gets all of them.
+
+```ts
+nextApp({ buildVariables: ["NEXT_PUBLIC_API_URL", "SENTRY_AUTH_TOKEN"], ... });
+```
 
 The dependency install is not one of the `steps`. The preset copies
 `package.json` and `yarn.lock` ahead of the source and installs against those
@@ -559,6 +573,11 @@ ssh is never left able to ask a question, whichever of the three it is under: a
 prompt nobody is there to answer is a deploy that hangs rather than one that
 fails. Cloning is separate and always `accept-new`, because the deploy host
 reaches GitHub rather than reaching you.
+
+`forwardAgent: false` keeps your agent on this machine. The host then clones
+with a key of its own, such as a GitHub deploy key that can only read the one
+repository, and never holds a key that opens more. A build with `ssh: true`
+needs the agent on the host, so the two together are refused.
 
 ### The proxy
 

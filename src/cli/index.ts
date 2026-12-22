@@ -213,6 +213,7 @@ async function plan(environment: string, configPath?: string, read: string[] = [
   if (read.length > 0) say(`read      ${read.join(", ")}`);
   say(`network   ${topology.network}  ${topology.cidr}`);
   say(`branch    ${topology.branch}`);
+  if (topology.dns.length > 0) say(`dns       ${topology.dns.join(", ")}`);
   say(publishedBy(config, topology));
 
   const sources = new Map(config.apps.map((app) => [app.name, app.path ?? app.repo]));
@@ -488,7 +489,11 @@ async function hostFor(
   if (startedAgent) task.detail(AGENT_STARTED);
 
   try {
-    const opened = await sshHost(host.bastion, { signal, hostKeys: host.hostKeys });
+    const opened = await sshHost(host.bastion, {
+      signal,
+      hostKeys: host.hostKeys,
+      forwardAgent: host.forwardAgent,
+    });
     // Kept on the row once open, not only while it opens
     task.done(startedAgent ? AGENT_STARTED : undefined);
     return opened;

@@ -324,6 +324,7 @@ export class DockerBuilder {
   private readonly _networks: string[] = [];
   private readonly _volumes: string[] = [];
   private readonly _hosts: string[] = [];
+  private readonly _dns: string[] = [];
   private readonly _ports: string[] = [];
   private readonly _env: string[] = [];
   private readonly _labels = new Map<string, string>();
@@ -358,6 +359,11 @@ export class DockerBuilder {
 
   extraHost(name: string, ip: string) {
     this._hosts.push(`${name}:${ip}`);
+    return this;
+  }
+
+  dns(server: string) {
+    this._dns.push(server);
     return this;
   }
 
@@ -413,6 +419,7 @@ export class DockerBuilder {
       ...this._networks.map((network) => `--network ${network}`),
       ...this._ports.map((port) => `-p ${port}`),
       ...this._hosts.map((host) => `--add-host ${host}`),
+      ...this._dns.map((server) => `--dns ${server}`),
       ...[...this._labels].map(([name, value]) => `--label ${name}=${value}`),
       ...(this._envFile ? [`--env-file ${this._envFile}`] : []),
       ...this._env.map((entry) => `-e ${entry}`),

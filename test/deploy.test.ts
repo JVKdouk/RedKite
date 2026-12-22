@@ -436,6 +436,36 @@ describe("deploy", () => {
     assert.match((await created("::1"))!, new RegExp(`-p \\[::1\\]:${topology.publicPort}:3000`));
   });
 
+  it("creates the apps alone with the dns servers the environment names", async () => {
+    const asking = {
+      ...config,
+      environments: {
+        ...config.environments,
+        staging: { ...config.environments.staging, dns: ["8.8.8.8", "8.8.4.4"] },
+      },
+    };
+
+    const host = fakeHost();
+    for (const [container, body] of Object.entries(HEALTHY)) host.respond(container, body);
+
+    await deploy({
+      config: asking,
+      environment: "staging",
+      host: host.host,
+      secrets,
+      health: { sleep: async () => {} },
+    });
+
+    const created = host.commands.filter((command) => command.startsWith("container create"));
+    const resolving = created.filter((command) => command.includes("--dns 8.8.8.8 --dns 8.8.4.4"));
+
+    assert.ok(created.length > resolving.length);
+    assert.equal(resolving.length, topology.apps.length);
+    for (const app of topology.apps) {
+      assert.ok(resolving.some((command) => command.includes(`--name ${app.container} `)));
+    }
+  });
+
   it("recreates the proxy when the address it is published on changes", () => {
     const bound = {
       ...config,

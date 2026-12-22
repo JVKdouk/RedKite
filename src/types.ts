@@ -14,6 +14,9 @@ export type Environment = {
   publicAddress?: string;
   host?: DeployHost;
   extraHosts?: Record<string, string>;
+  // Servers the apps ask for outside names, over the host's own. Container
+  // names still answer, since docker's resolver only forwards what it lacks
+  dns?: string[];
   secrets?: Record<string, SecretRefs>;
   files?: Record<string, Record<string, SecretRef>>;
   // One at a point the deployment already fills replaces it, in place
@@ -34,6 +37,9 @@ export type DeployHost = {
   // Socket path on that machine. Local when absent, deploying to this one
   socket?: string;
   hostKeys?: HostKeys;
+  // false keeps this machine's agent here. The host then clones with a key of its
+  // own, such as a read-only deploy key, and never holds one that opens more
+  forwardAgent?: boolean;
 };
 
 export type SecretRef = {
@@ -101,6 +107,11 @@ export type BuildSpec = {
   runtimeSteps: string[];
   // Runs the app as this user, who owns what is copied in. Root when absent
   user?: string;
+  // Mounts the deployer's agent into the install and every step, for a dependency
+  // fetched over ssh. Any package the build runs could use that key
+  ssh?: boolean;
+  // The only variables of the app's secrets the build's .env holds. Every one when absent
+  buildVariables?: string[];
 };
 
 export type VerifySpec = {

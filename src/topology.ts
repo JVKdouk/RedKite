@@ -50,6 +50,8 @@ export type Topology = {
   services: ServiceTopology[];
   // Every alias a container must resolve, name to address
   extraHosts: Record<string, string>;
+  // Empty leaves docker on the host's own
+  dns: string[];
 };
 
 export function topologyFor(config: Deployment, environment: string): Topology {
@@ -72,6 +74,8 @@ export function topologyFor(config: Deployment, environment: string): Topology {
   }
 
   assertPorts(config, environment, env);
+  assertDns(environment, env);
+  assertAgentReach(config, environment, env);
 
   const prefix = `${config.project}-${environment}`;
   const address = (octet: number) => `${env.subnet}.${octet}`;
@@ -102,6 +106,7 @@ export function topologyFor(config: Deployment, environment: string): Topology {
     apps,
     services,
     extraHosts: extraHosts(apps, services, env.extraHosts),
+    dns: env.dns ?? [],
   };
 }
 
@@ -171,6 +176,30 @@ function serviceTopology(
 }
 
 // Per environment, and the way in only when there is no proxy, never both
+// A build that fetches over ssh mounts the agent on the host, which only a forwarded one puts there
+function assertAgentReach(config: Deployment, environment: string, env: Environment) {
+  if (env.host?.forwardAgent !== false) return;
+
+  const fetching = config.apps.filter((app) => app.build.ssh).map((app) => app.name);
+  if (fetching.length === 0) return;
+
+  throw new Error(
+    `${environment} keeps the agent here, but ${fetching.join(", ")} fetch over ssh ` +
+      "while building, which needs it forwarded to the host",
+  );
+}
+
+// Docker takes only addresses, and would refuse a name after the old app is retired
+function assertDns(environment: string, env: Environment) {
+  const invalid = (env.dns ?? []).find((server) => isIP(server) === 0);
+  if (invalid === undefined) return;
+
+  throw new Error(
+    `${environment} resolves through ${invalid}, which is not an IP address. ` +
+      'Name each server by address, as "8.8.8.8"',
+  );
+}
+
 function assertPorts(config: Deployment, environment: string, env: Environment) {
   const named = Object.entries(env.ports ?? {});
 

@@ -13,6 +13,28 @@ touched. From 0.1.15 on they are written as the work lands.
 
 ### Added
 
+- **`buildVariables` on `nodeApp` and `nextApp`** names the only variables of
+  the app's secrets the build's `.env` holds, each written as the secrets wrote
+  it. A name the secrets lack stops the build. The running app still gets them
+  all.
+- **`forwardAgent: false` on the host** keeps the deployer's agent on their
+  machine, for a host that clones with a key of its own, such as a read-only
+  deploy key. A build with `ssh: true` is refused beside it.
+- **`dns` on the environment** names the DNS servers the apps, and the steps on
+  the deployment's network, ask for outside names, for a host whose own resolver
+  is unreliable. Containers still find each other by name. Building an image and
+  cloning on the host keep using the host's resolver. The plan lists them.
+
+### Changed
+
+- **Breaking: the agent reaches a build only with `ssh: true`.** It used to be
+  mounted into the install and every step whenever one was loaded, where any
+  package could use it. A build that fetches a `git+ssh` dependency now says so.
+
+## 0.1.21 (2026-12-18)
+
+### Added
+
 - **`publicAddress` on the environment** binds `publicPort`, and each of
   `ports`, to one host address. Docker publishes on every address otherwise,
   past a host firewall such as ufw. `"127.0.0.1"` leaves only a proxy on the

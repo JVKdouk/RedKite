@@ -137,7 +137,7 @@ describe("topology", () => {
     );
   });
 
-  // Joined onto /app, so anything but a relative dir reads somewhere else
+  // Docker takes only an address there, and would fail on a name mid-deploy
   it("rejects a publicAddress that is not an IP address", () => {
     const named = (publicAddress: string) => ({
       ...config,
@@ -149,6 +149,38 @@ describe("topology", () => {
 
     assert.throws(() => topologyFor(named("localhost"), "staging"), /not an IP address/);
     assert.equal(topologyFor(named("127.0.0.1"), "staging").publicAddress, "127.0.0.1");
+  });
+
+  it("rejects a dns server that is not an IP address", () => {
+    const asking = (dns?: string[]) => ({
+      ...config,
+      environments: {
+        ...config.environments,
+        staging: { ...config.environments.staging, dns },
+      },
+    });
+
+    assert.throws(() => topologyFor(asking(["8.8.8.8", "dns.google"]), "staging"), /dns\.google, which is not an IP address/);
+    assert.deepEqual(topologyFor(asking(["8.8.8.8", "8.8.4.4"]), "staging").dns, ["8.8.8.8", "8.8.4.4"]);
+    assert.deepEqual(topologyFor(asking(), "staging").dns, []);
+  });
+
+  // The build mounts the agent on the host, where only a forwarded one is
+  it("refuses a build over ssh when the agent stays here", () => {
+    const keeping = (ssh: boolean) => ({
+      ...config,
+      apps: config.apps.map((app) => ({ ...app, build: { ...app.build, ssh } })),
+      environments: {
+        ...config.environments,
+        staging: {
+          ...config.environments.staging,
+          host: { bastion: "deploy@acme.example", forwardAgent: false },
+        },
+      },
+    });
+
+    assert.throws(() => topologyFor(keeping(true), "staging"), /keeps the agent here, but .* fetch over ssh/);
+    assert.doesNotThrow(() => topologyFor(keeping(false), "staging"));
   });
 
   it("rejects a dir that is not a path inside the repository", () => {
